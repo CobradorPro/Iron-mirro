@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRON — Treino Elite</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --black:    #080808;
+      --dark:     #0f0f0f;
+      --surface:  #141414;
+      --surface2: #1c1c1c;
+      --border:   rgba(212,175,55,0.15);
+      --border-g: rgba(212,175,55,0.45);
+      --gold:     #D4AF37;
+      --gold-l:   #f0d060;
+      --gold-d:   #9a7d1a;
+      --crimson:  #C8102E;
+      --crimson-l:#ff2244;
+      --white:    #F0EDE6;
+      --muted:    rgba(240,237,230,0.38);
+      --dim:      rgba(240,237,230,0.60);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; overflow: hidden; }
+    body {
+      background: var(--black);
+      color: var(--white);
+      font-family: 'Barlow Condensed', sans-serif;
+      display: flex; justify-content: center; align-items: center;
+      position: relative;
+    }
+
+    /* ════════════════════════════════════
+       SPLASH MIRROR OVERLAY
+    ════════════════════════════════════ */
+    #splash {
+      position: fixed; inset: 0; z-index: 600;
+      background: #03020a;
+      cursor: pointer;
+      transition: opacity 0.7s ease;
+    }
+    #splash.fade-out { opacity: 0; pointer-events: none; }
+
+    #mirror-canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+    }
+
+    #splash-text {
+      position: absolute; bottom: 18%; left: 0; right: 0;
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+
+    .splash-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(3.5em, 10vw, 5.5em);
+      letter-spacing: 0.22em;
+      color: var(--gold);
+      text-shadow:
+        0 0 40px rgba(212,175,55,0.5),
+        0 0 80px rgba(212,175,55,0.2),
+        0 2px 0 rgba(0,0,0,0.9);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .splash-sub {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(0.75em, 2.5vw, 0.95em);
+      letter-spacing: 0.5em;
+      color: rgba(212,175,55,0.55);
+      opacity: 0;
+      transition: opacity 0.6s ease 0.2s;
+    }
+
+    .splash-tap {
+      font-size: clamp(0.62em, 1.8vw, 0.7em);
+      letter-spacing: 0.45em;
+      color: rgba(240,237,230,0.35);
+      margin-top: 10px;
+      opacity: 0;
+      transition: opacity 0.6s ease 0.4s;
+      animation: tapPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes tapPulse {
+      0%,100% { opacity: 0.35; }
+      50%      { opacity: 0.7;  }
+    }
+
+    #splash-text.visible .splash-title { opacity: 1; transform: translateY(0); }
+    #splash-text.visible .splash-sub   { opacity: 1; }
+    #splash-text.visible .splash-tap   { opacity: 1; animation: tapPulse 2s ease-in-out 0.6s infinite; }
+
+    /* ════════════════════════════════════
+       EMBER CANVAS
+    ════════════════════════════════════ */
+    #ember-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+    .vignette {
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 100%, rgba(200,16,46,0.07) 0%, transparent 65%),
+        radial-gradient(ellipse at 50% 0%,   rgba(212,175,55,0.04) 0%, transparent 60%),
+        radial-gradient(ellipse at center,   transparent 40%, rgba(0,0,0,0.85) 100%);
+      pointer-events: none; z-index: 0;
+    }
+
+    .noise {
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0; opacity: 0.55;
+    }
+
+    /* ════════════════════════════════════
+       APP SHELL
+    ════════════════════════════════════ */
+    #app {
+      width: 100%; max-width: 430px;
+      height: 100svh; max-height: 900px;
+      position: relative; z-index: 1;
+      overflow: hidden;
+    }
+
+    .screen {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      opacity: 0; pointer-events: none;
+      transform: translateX(22px);
+      transition: opacity .36s cubic-bezier(.4,0,.2,1), transform .36s cubic-bezier(.4,0,.2,1);
+      overflow-y: auto; overflow-x: hidden;
+    }
+    .screen.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+    .screen::-webkit-scrollbar { width: 2px; }
+    .screen::-webkit-scrollbar-thumb { background: var(--gold-d); }
+
+    /* ════ HOME ════ */
+    .home-hero {
+      position: relative; padding: 42px 28px 36px;
+      background: linear-gradient(160deg, #1a1208 0%, #0f0a04 55%, var(--black) 100%);
+      overflow: hidden;
+    }
+    .home-hero::after {
+      content: ''; position: absolute; top: -30px; right: -50px;
+      width: 180px; height: 400px;
+      background: linear-gradient(to bottom, rgba(212,175,55,0.08), transparent);
+      transform: rotate(-22deg); pointer-events: none;
+    }
+    .hero-cut {
+      position: relative; height: 26px;
+      background: linear-gradient(160deg, #0f0a04 0%, var(--black) 100%);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 0); margin-top: -1px;
+    }
+    .logo-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; }
+    .logo {
+      font-family: 'Bebas Neue', sans-serif; font-size: 3.2em;
+      letter-spacing: 0.12em; line-height: 0.9; color: var(--gold);
+      text-shadow: 0 0 40px rgba(212,175,55,0.35), 0 2px 0 rgba(0,0,0,0.8);
+    }
+    .logo-sub {
+      font-size: 0.58em; letter-spacing: 0.35em; color: var(--muted);
+      font-weight: 300; text-transform: uppercase; display: block; margin-top: 2px;
+    }
+    .streak-pill {
+      display: flex; flex-direction: column; align-items: center; padding: 10px 18px;
+      background: rgba(212,175,55,0.08); border: 1px solid rgba(212,175,55,0.25);
+      clip-path: polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+    }
+    .streak-num {
+      font-family: 'Bebas Neue', sans-serif; font-size: 2.2em; letter-spacing: 0.08em;
+      color: var(--gold); line-height: 1; text-shadow: 0 0 16px rgba(212,175,55,0.5);
+    }
+    .streak-lbl { font-size: 0.6em; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-top: 1px; }
+    .quote-block { border-left: 3px solid var(--gold); padding-left: 14px; margin-bottom: 24px; }
+    .quote-text { font-family: 'Bebas Neue', sans-serif; font-size: 1.45em; letter-spacing: 0.06em; color: var(--white); line-height: 1.25; }
+    .quote-src { font-size: 0.68em; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+    .week-row { display: flex; gap: 5px; align-items: center; }
+    .w-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .w-bar {
+      width: 100%; height: 4px; background: rgba(255,255,255,0.08);
+      clip-path: polygon(2px 0,100% 0,calc(100% - 2px) 100%,0 100%);
+      position: relative; overflow: hidden;
+    }
+    .w-bar.done { background: var(--gold); box-shadow: 0 0 8px rgba(212,175,55,0.45); }
+    .w-bar.today { background: rgba(212,175,55,0.3); }
+    .w-bar.today::after {
+      content: ''; position: absolute; top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      animation: shimmer 1.6s ease-in-out infinite;
+    }
+    @keyframes shimmer { to { left: 200%; } }
+    .w-lbl { font-size: 0.58em; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+    .home-body { padding: 20px 28px 28px; flex: 1; }
+    .wk-card {
+      background: var(--surface); border: 1px solid var(--border);
+      position: relative; overflow: hidden;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+      margin-bottom: 14px; transition: border-color 0.22s;
+    }
+    .wk-card:hover { border-color: var(--border-g); }
+    .wk-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--gold), var(--gold-d), transparent);
+    }
+    .wk-inner { padding: 22px; }
+    .wk-day-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .wk-day-badge {
+      font-family: 'Bebas Neue', sans-serif; font-size: 0.75em; letter-spacing: 0.2em;
+      color: var(--black); background: var(--gold); padding: 2px 10px;
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+    }
+    .wk-type { font-size: 0.68em; letter-spacing: 0.25em; color: var(--muted); text-transform: uppercase; }
+    .wk-title { font-family: 'Bebas Neue', sans-serif; font-size: 2.2em; letter-spacing: 0.08em; color: var(--white); line-height: 1; margin-bottom: 12px; }
+    .wk-stats { display: flex; gap: 0; margin-bottom: 18px; border: 1px solid var(--border); }
+    .wk-stat { flex: 1; padding: 10px 14px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+    .wk-stat:last-child { border-right: none; }
+    .ws-val { font-family: 'Bebas Neue', sans-serif; font-size: 1.6em; letter-spacing: 0.05em; color: var(--gold); line-height: 1; }
+    .ws-key { font-size: 0.62em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .ex-list { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 18px; }
+    .ex-tag {
+      font-size: 0.68em; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      padding: 4px 10px; background: rgba(212,175,55,0.06); border: 1px solid rgba(212,175,55,0.18);
+      color: var(--dim); clip-path: polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);
+    }
+
+    /* ════ BUTTONS ════ */
+    .btn {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; border: none; cursor: pointer;
+      font-family: 'Bebas Neue', sans-serif; font-size: 1.1em; letter-spacing: 0.18em;
+      transition: all 0.16s ease; width: 100%;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold-l), var(--gold), var(--gold-d));
+      color: #080808; padding: 16px 24px;
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      box-shadow: 0 0 28px rgba(212,175,55,0.25), 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .btn-gold:hover { box-shadow: 0 0 42px rgba(212,175,55,0.42), 0 4px 20px rgba(0,0,0,0.5); }
+    .btn-outline {
+      background: transparent; border: 1px solid rgba(240,237,230,0.15);
+      color: var(--dim); padding: 13px 24px;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    }
+    .btn-outline:hover { border-color: var(--border-g); color: var(--white); }
+    .btn-crimson {
+      background: rgba(200,16,46,0.12); border: 1px solid rgba(200,16,46,0.3);
+      color: var(--crimson-l); font-size: 0.85em; padding: 10px 20px; width: auto;
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+    }
+    .btn-crimson:hover { background: rgba(200,16,46,0.22); }
+    .btn-sq {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--white);
+      padding: 0; width: 52px; height: 52px; max-width: 52px; min-width: 52px; font-size: 1.05em;
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+    }
+
+    /* ════ WORKOUT ════ */
+    #screen-workout { background: linear-gradient(180deg, #120b04 0%, var(--black) 55%); }
+    .wo-top { padding: 28px 24px 0; display: flex; flex-direction: column; align-items: center; }
+    .step-bar { display: flex; gap: 4px; width: 100%; margin-bottom: 28px; }
+    .sb-seg {
+      flex: 1; height: 3px; background: rgba(255,255,255,0.08);
+      clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%); transition: all 0.3s;
+    }
+    .sb-seg.done { background: rgba(212,175,55,0.4); }
+    .sb-seg.active { background: var(--gold); box-shadow: 0 0 10px rgba(212,175,55,0.6); }
+    .sb-seg.rest   { background: var(--crimson); box-shadow: 0 0 10px rgba(200,16,46,0.6); }
+    .phase-pill {
+      font-family: 'Bebas Neue', sans-serif; font-size: 0.75em; letter-spacing: 0.3em;
+      padding: 4px 16px; margin-bottom: 14px;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: all 0.3s;
+    }
+    .phase-pill.work { background: rgba(212,175,55,0.12); border: 1px solid rgba(212,175,55,0.3); color: var(--gold); }
+    .phase-pill.rest { background: rgba(200,16,46,0.12); border: 1px solid rgba(200,16,46,0.3); color: var(--crimson-l); }
+    .ex-display {
+      font-family: 'Bebas Neue', sans-serif; font-size: 2.6em; letter-spacing: 0.08em;
+      text-align: center; margin-bottom: 24px; min-height: 1.2em; line-height: 1;
+      color: var(--white); transition: opacity 0.22s; text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+    }
+    .ring-outer { position: relative; width: 220px; height: 220px; margin: 0 auto 28px; }
+    #ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+    #ring-track { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 5; }
+    #ring-bar {
+      fill: none; stroke-width: 5; stroke-linecap: butt; stroke: var(--gold);
+      stroke-dasharray: 628.3; stroke-dashoffset: 0;
+      transition: stroke-dashoffset .95s linear, stroke .32s ease;
+      filter: drop-shadow(0 0 8px var(--gold));
+    }
+    #ring-svg .corner { fill: none; stroke: var(--gold); stroke-width: 2; opacity: 0.4; }
+    .ring-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px;
+    }
+    .t-big {
+      font-family: 'Bebas Neue', sans-serif; font-size: 5.2em; letter-spacing: 0.04em;
+      color: var(--gold); line-height: 0.9; font-variant-numeric: tabular-nums;
+      transition: color 0.3s; text-shadow: 0 0 30px rgba(212,175,55,0.4);
+    }
+    .t-unit { font-size: 0.62em; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; }
+    @keyframes urgentFlash { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .t-big.urgent { color: var(--crimson-l) !important; text-shadow: 0 0 30px rgba(255,34,68,0.5) !important; animation: urgentFlash 0.45s linear infinite; }
+    .wo-controls { padding: 0 24px; display: flex; gap: 10px; align-items: center; margin-bottom: 14px; width: 100%; }
+    .wo-controls .btn-gold { flex: 1; }
+    .wo-footer { padding: 0 24px 28px; display: flex; justify-content: center; }
+
+    /* ════ COUNTDOWN ════ */
+    #cd-overlay {
+      position: fixed; inset: 0; z-index: 300;
+      background: rgba(8,8,8,0.96); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px;
+      opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(8px);
+    }
+    #cd-overlay.show { opacity: 1; pointer-events: all; }
+    #cd-num {
+      font-family: 'Bebas Neue', sans-serif; font-size: 7.5em; letter-spacing: 0.08em;
+      color: var(--gold); line-height: 1;
+      text-shadow: 0 0 60px rgba(212,175,55,0.55), 0 0 20px rgba(212,175,55,0.4);
+      animation: cdPop 0.45s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    #cd-go {
+      font-family: 'Bebas Neue', sans-serif; font-size: 5em; letter-spacing: 0.25em;
+      color: var(--gold); text-shadow: 0 0 50px rgba(212,175,55,0.6);
+      animation: cdPop 0.35s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    #cd-lbl { font-size: 0.8em; letter-spacing: 0.4em; text-transform: uppercase; color: var(--muted); }
+    @keyframes cdPop { from { transform: scale(1.6) rotate(-4deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+
+    /* ════ FINISH ════ */
+    #screen-finish { background: linear-gradient(180deg, #1a1106 0%, var(--black) 60%); align-items: center; text-align: center; padding: 0 0 32px; }
+    .finish-banner {
+      width: 100%; background: linear-gradient(135deg, #1a1106, #0f0a04);
+      border-bottom: 2px solid rgba(212,175,55,0.25); padding: 44px 28px 36px;
+      position: relative; overflow: hidden;
+    }
+    .finish-banner::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(212,175,55,0.08) 0%, transparent 65%); }
+    .trophy-wrap { font-size: 4em; margin-bottom: 10px; display: inline-block; animation: trophySpin 0.8s cubic-bezier(.34,1.56,.64,1) both; filter: drop-shadow(0 0 20px rgba(212,175,55,0.4)); }
+    @keyframes trophySpin { from { transform: scale(0) rotate(-20deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+    .finish-title { font-family: 'Bebas Neue', sans-serif; font-size: 3em; letter-spacing: 0.12em; color: var(--gold); text-shadow: 0 0 30px rgba(212,175,55,0.35); margin-bottom: 4px; }
+    .finish-sub { color: var(--muted); font-size: 0.95em; letter-spacing: 0.05em; line-height: 1.55; }
+    .finish-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; padding: 24px 24px 0; }
+    .f-stat {
+      background: var(--surface); border: 1px solid var(--border); padding: 18px;
+      clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+      position: relative; overflow: hidden; text-align: left;
+    }
+    .f-stat::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--gold), transparent); opacity: 0.5; }
+    .f-val { font-family: 'Bebas Neue', sans-serif; font-size: 2.4em; letter-spacing: 0.06em; color: var(--gold); line-height: 1; text-shadow: 0 0 14px rgba(212,175,55,0.3); }
+    .f-key { font-size: 0.65em; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+    .finish-quote { padding: 20px 28px 0; font-family: 'Bebas Neue', sans-serif; font-size: 1.35em; letter-spacing: 0.06em; color: var(--dim); line-height: 1.35; border-left: 3px solid rgba(212,175,55,0.35); margin: 0 24px; text-align: left; }
+    .spacer { flex: 1; min-height: 16px; }
+    .finish-btns { padding: 0 24px; width: 100%; }
+
+    /* ════ TUTORIAL ════ */
+    .tut-top { padding: 36px 24px 20px; background: linear-gradient(160deg, #140e04 0%, var(--black) 100%); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 14px; }
+    .tut-head-title { font-family: 'Bebas Neue', sans-serif; font-size: 2em; letter-spacing: 0.12em; color: var(--gold); }
+    .tut-body { padding: 16px 24px 28px; flex: 1; overflow-y: auto; }
+    .tut-card { background: var(--surface); border: 1px solid var(--border); margin-bottom: 8px; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); transition: border-color 0.2s; }
+    .tut-card:hover { border-color: var(--border-g); }
+    .tut-trigger { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; cursor: pointer; }
+    .tut-trigger-name { font-family: 'Bebas Neue', sans-serif; font-size: 1.35em; letter-spacing: 0.1em; color: var(--gold); }
+    .tut-arr { font-size: 0.72em; color: var(--muted); transition: transform 0.22s; }
+    .tut-card.open .tut-arr { transform: rotate(180deg); }
+    .tut-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; border-top: 1px solid transparent; }
+    .tut-card.open .tut-content { max-height: 400px; border-top-color: var(--border); }
+    .tut-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .tut-step:last-child { border-bottom: none; }
+    .step-num { font-family: 'Bebas Neue', sans-serif; font-size: 0.95em; letter-spacing: 0.08em; color: var(--black); background: var(--gold); min-width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; clip-path: polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%); flex-shrink: 0; margin-top: 1px; }
+    .step-desc { font-size: 0.95em; color: var(--dim); line-height: 1.45; font-weight: 400; }
+  </style>
+</head>
+<body>
+
+  <!-- ════ MIRROR SPLASH ════ -->
+  <div id="splash">
+    <canvas id="mirror-canvas"></canvas>
+    <div id="splash-text">
+      <div class="splash-title">IRON</div>
+      <div class="splash-sub">Elite Training System</div>
+      <div class="splash-tap">TOQUE PARA COMEÇAR</div>
+    </div>
+  </div>
+
+  <!-- ════ APP BACKGROUND ════ -->
+  <canvas id="ember-canvas"></canvas>
+  <div class="vignette"></div>
+  <div class="noise"></div>
+
+  <div id="cd-overlay">
+    <div id="cd-content"></div>
+    <div id="cd-lbl">preparar</div>
+  </div>
+
+  <div id="app">
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="home-hero">
+        <div class="logo-row">
+          <div>
+            <div class="logo">IRON</div>
+            <span class="logo-sub">Elite Training System</span>
+          </div>
+          <div class="streak-pill">
+            <span class="streak-num" id="streak-count">1</span>
+            <span class="streak-lbl">🔥 dias</span>
+          </div>
+        </div>
+        <div class="quote-block">
+          <div class="quote-text" id="daily-quote">"Fraqueza é uma escolha. Força também."</div>
+          <div class="quote-src">— IRON MINDSET</div>
+        </div>
+        <div class="week-row" id="week-row"></div>
+      </div>
+      <div class="hero-cut"></div>
+      <div class="home-body">
+        <div class="wk-card">
+          <div class="wk-inner">
+            <div class="wk-day-row">
+              <div class="wk-day-badge">DIA 1</div>
+              <div class="wk-type">HIIT · CORPO TODO</div>
+            </div>
+            <div class="wk-title">DESTRUIÇÃO<br>TOTAL</div>
+            <div class="wk-stats">
+              <div class="wk-stat"><span class="ws-val">7</span><span class="ws-key">Séries</span></div>
+              <div class="wk-stat"><span class="ws-val">~6</span><span class="ws-key">Min</span></div>
+              <div class="wk-stat"><span class="ws-val">4</span><span class="ws-key">Exerc</span></div>
+            </div>
+            <div class="ex-list">
+              <span class="ex-tag">Polichinelos</span><span class="ex-tag">Agachamentos</span>
+              <span class="ex-tag">Flexões</span><span class="ex-tag">Burpees</span>
+            </div>
+            <button class="btn btn-gold" id="btn-start">▶ INICIAR TREINO</button>
+          </div>
+        </div>
+        <button class="btn btn-outline" id="btn-nav-tutorial" style="margin-top:4px;">◈ VER TUTORIAIS</button>
+      </div>
+    </section>
+
+    <!-- WORKOUT -->
+    <section id="screen-workout" class="screen">
+      <div class="wo-top">
+        <div class="step-bar" id="step-bar"></div>
+        <div class="phase-pill work" id="phase-pill">▶ FOCO TOTAL</div>
+        <div class="ex-display" id="ex-display">Prepare-se</div>
+        <div class="ring-outer">
+          <svg id="ring-svg" viewBox="0 0 230 230">
+            <polyline class="corner" points="10,30 10,10 30,10"/>
+            <polyline class="corner" points="200,10 220,10 220,30"/>
+            <polyline class="corner" points="220,200 220,220 200,220"/>
+            <polyline class="corner" points="30,220 10,220 10,200"/>
+            <circle id="ring-track" cx="115" cy="115" r="100"/>
+            <circle id="ring-bar"   cx="115" cy="115" r="100"/>
+          </svg>
+          <div class="ring-center">
+            <div class="t-big" id="t-num">40</div>
+            <div class="t-unit">seg</div>
+          </div>
+        </div>
+      </div>
+      <div class="wo-controls">
+        <button class="btn btn-gold" id="btn-pause">II PAUSAR</button>
+        <button class="btn btn-sq" id="btn-skip">⏭</button>
+      </div>
+      <div class="wo-footer">
+        <button class="btn btn-crimson" id="btn-end">✕ ENCERRAR TREINO</button>
+      </div>
+    </section>
+
+    <!-- FINISH -->
+    <section id="screen-finish" class="screen">
+      <div class="finish-banner">
+        <div class="trophy-wrap">🏆</div>
+        <div class="finish-title">MISSÃO CUMPRIDA</div>
+        <div class="finish-sub">Você escolheu a força. Mais um dia vencido.</div>
+      </div>
+      <div class="finish-stats">
+        <div class="f-stat"><div class="f-val" id="finish-time">—</div><div class="f-key">Tempo</div></div>
+        <div class="f-stat"><div class="f-val">4</div><div class="f-key">Exercícios</div></div>
+        <div class="f-stat"><div class="f-val" id="finish-streak">1</div><div class="f-key">Streak</div></div>
+        <div class="f-stat"><div class="f-val">100%</div><div class="f-key">Completo</div></div>
+      </div>
+      <div class="finish-quote" id="finish-quote">"A dor de hoje é a força de amanhã."</div>
+      <div class="spacer"></div>
+      <div class="finish-btns"><button class="btn btn-gold" id="btn-finish-home">← VOLTAR AO INÍCIO</button></div>
+    </section>
+
+    <!-- TUTORIAL -->
+    <section id="screen-tutorial" class="screen">
+      <div class="tut-top">
+        <button class="btn btn-sq" id="btn-back-home" style="height:46px;">←</button>
+        <div class="tut-head-title">TUTORIAIS</div>
+      </div>
+      <div class="tut-body" id="tut-list"></div>
+    </section>
+  </div>
+
+  <script>
+  // ═══════════════════════════════════════════════════════════════════
+  //  MIRROR SPLASH — espelho quebrado com espada
+  // ═══════════════════════════════════════════════════════════════════
+  (function initSplash() {
+    const splash   = document.getElementById('splash');
+    const canvas   = document.getElementById('mirror-canvas');
+    const ctx      = canvas.getContext('2d');
+    const textWrap = document.getElementById('splash-text');
+
+    let W, H, cx, cy;
+    let cracks  = [];
+    let shards  = [];
+    let phase   = 'sword';   // sword | impact | spreading | glow | ready | scatter | done
+    let t0      = 0;
+    let rafId   = null;
+    let swordY  = -999;
+    let clickable = false;
+
+    // ── Seeded random (consistent cracks every load)
+    let _seed = 0xF07CE;
+    function rnd() {
+      _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5;
+      return ((_seed >>> 0) / 4294967296);
+    }
+
+    // ── Ray to screen edge
+    function rayEdge(ox, oy, angle) {
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      let t = 1e9;
+      if (dx > 0.0001)  t = Math.min(t, (W - ox) / dx);
+      else if (dx < -0.0001) t = Math.min(t, -ox / dx);
+      if (dy > 0.0001)  t = Math.min(t, (H - oy) / dy);
+      else if (dy < -0.0001) t = Math.min(t, -oy / dy);
+      return { x: ox + dx * t, y: oy + dy * t };
+    }
+
+    // ── Crack path length
+    function pathLen(pts) {
+      let l = 0;
+      for (let i = 1; i < pts.length; i++)
+        l += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+      return l;
+    }
+
+    // ── Build geometry (called after resize)
+    function buildGeometry() {
+      cracks = [];
+      shards = [];
+
+      // ── Primary cracks
+      const N = 14;
+      const angles = [];
+      for (let i = 0; i < N; i++) {
+        const base = (i / N) * Math.PI * 2;
+        angles.push(base + (rnd() - 0.5) * 0.42);
+      }
+      angles.sort((a, b) => a - b);
+
+      const edgePts = [];
+      angles.forEach((angle, idx) => {
+        const ep  = rayEdge(cx, cy, angle);
+        const pts = [{ x: cx, y: cy }];
+        const STEPS = 5;
+        for (let s = 1; s <= STEPS; s++) {
+          const t    = s / (STEPS + 1);
+          const bx   = cx + (ep.x - cx) * t;
+          const by   = cy + (ep.y - cy) * t;
+          const perp = angle + Math.PI / 2;
+          const jit  = (rnd() - 0.5) * 16 * (1 - t * 0.4);
+          pts.push({ x: bx + Math.cos(perp) * jit, y: by + Math.sin(perp) * jit });
+        }
+        pts.push(ep);
+        edgePts.push(ep);
+
+        const len   = pathLen(pts);
+        const delay = idx * 28 + rnd() * 40;
+        cracks.push({ pts, len, delay, type: 'primary', angle, ep });
+
+        // ── Secondary branch at ~50-65% distance
+        if (rnd() > 0.25) {
+          const bt = 0.45 + rnd() * 0.2;
+          const bOx = cx + (ep.x - cx) * bt;
+          const bOy = cy + (ep.y - cy) * bt;
+          const bAngle = angle + (rnd() > 0.5 ? 1 : -1) * (0.35 + rnd() * 0.55);
+          const bEp = rayEdge(bOx, bOy, bAngle);
+          const bPts = [{ x: bOx, y: bOy }];
+          const bS = 3;
+          for (let s = 1; s <= bS; s++) {
+            const t2   = s / (bS + 1);
+            const bbx  = bOx + (bEp.x - bOx) * t2;
+            const bby  = bOy + (bEp.y - bOy) * t2;
+            const perp = bAngle + Math.PI / 2;
+            bPts.push({ x: bbx + (rnd() - 0.5) * 12, y: bby + (rnd() - 0.5) * 12 });
+          }
+          bPts.push(bEp);
+          cracks.push({
+            pts: bPts, len: pathLen(bPts),
+            delay: delay + 200 + rnd() * 120,
+            type: 'secondary', angle: bAngle, ep: bEp
+          });
+        }
+
+        // ── Micro crack close to impact
+        if (rnd() > 0.5) {
+          const mAngle = angle + (rnd() - 0.5) * 1.2;
+          const mLen = 30 + rnd() * 50;
+          const mEp = { x: cx + Math.cos(mAngle) * mLen, y: cy + Math.sin(mAngle) * mLen };
+          cracks.push({
+            pts: [{ x: cx, y: cy }, mEp], len: mLen,
+            delay: delay + 50 + rnd() * 80,
+            type: 'micro', angle: mAngle, ep: mEp
+          });
+        }
+      });
+
+      // ── Shard polygons (triangles from center → adjacent edge points)
+      for (let i = 0; i < angles.length; i++) {
+        const a1 = angles[i];
+        const a2 = angles[(i + 1) % angles.length];
+        const midAngle = (a1 + a2) / 2;
+        const speed = 5 + rnd() * 8;
+        const p1 = edgePts[i];
+        const p2 = edgePts[(i + 1) % edgePts.length];
+
+        // edge midpoint to approximate closing the polygon along screen boundary
+        const eMid = {
+          x: (p1.x + p2.x) / 2 + (rnd() - 0.5) * 30,
+          y: (p1.y + p2.y) / 2 + (rnd() - 0.5) * 30
+        };
+
+        // Centroid
+        const pcx = (cx + p1.x + p2.x) / 3;
+        const pcy = (cy + p1.y + p2.y) / 3;
+
+        shards.push({
+          pts: [{ x: cx, y: cy }, p1, eMid, p2],
+          cx: pcx, cy: pcy,
+          tint: `rgba(${10 + Math.floor(rnd()*15)},${10 + Math.floor(rnd()*12)},${20 + Math.floor(rnd()*20)},`,
+          vx: Math.cos(midAngle) * speed,
+          vy: Math.sin(midAngle) * speed,
+          vr: (rnd() - 0.5) * 0.08,
+          sx: 0, sy: 0, sr: 0  // scatter offsets
+        });
+      }
+    }
+
+    // ── Draw broken mirror background (shard fills)
+    function drawMirrorBg(alpha) {
+      shards.forEach(s => {
+        ctx.save();
+        ctx.translate(s.sx, s.sy);
+        ctx.rotate(s.sr);
+
+        // Mirror fill
+        ctx.beginPath();
+        ctx.moveTo(s.pts[0].x - s.cx * (s.sr !== 0 ? 0 : 0), s.pts[0].y);
+        ctx.moveTo(s.pts[0].x, s.pts[0].y);
+        s.pts.forEach((p, i) => { if (i > 0) ctx.lineTo(p.x, p.y); });
+        ctx.closePath();
+
+        // Dark mirror gradient per shard
+        const grad = ctx.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, 120);
+        grad.addColorStop(0, s.tint + (0.18 * alpha) + ')');
+        grad.addColorStop(1, s.tint + (0.06 * alpha) + ')');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // subtle specular highlight
+        ctx.beginPath();
+        s.pts.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.strokeStyle = `rgba(180,160,80,${0.06 * alpha})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+
+        ctx.restore();
+      });
+    }
+
+    // ── Draw a single crack partially (progress 0-1)
+    function drawCrackPartial(crack, progress, elapsed) {
+      const drawLen = crack.len * progress;
+      if (drawLen <= 0) return;
+
+      ctx.save();
+
+      const isFullyDrawn = progress >= 0.98;
+      const glowPulse = isFullyDrawn
+        ? 0.7 + 0.3 * Math.sin(elapsed * 0.004)
+        : 1;
+
+      const isBright = crack.type === 'primary';
+
+      // Outer glow pass
+      ctx.shadowColor = '#D4AF37';
+      ctx.shadowBlur  = isBright ? 14 * glowPulse : 8 * glowPulse;
+      ctx.strokeStyle = isBright
+        ? `rgba(240,210,80,${0.85 * glowPulse})`
+        : `rgba(212,175,55,${0.6 * glowPulse})`;
+      ctx.lineWidth   = isBright ? 1.6 : (crack.type === 'micro' ? 0.6 : 0.9);
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(crack.pts[0].x, crack.pts[0].y);
+
+      let walked = 0;
+      let tipX = crack.pts[0].x, tipY = crack.pts[0].y;
+      let broke = false;
+      for (let i = 1; i < crack.pts.length; i++) {
+        const sl = Math.hypot(crack.pts[i].x - crack.pts[i-1].x, crack.pts[i].y - crack.pts[i-1].y);
+        if (walked + sl >= drawLen) {
+          const t = (drawLen - walked) / sl;
+          tipX = crack.pts[i-1].x + (crack.pts[i].x - crack.pts[i-1].x) * t;
+          tipY = crack.pts[i-1].y + (crack.pts[i].y - crack.pts[i-1].y) * t;
+          ctx.lineTo(tipX, tipY);
+          broke = true;
+          break;
+        }
+        ctx.lineTo(crack.pts[i].x, crack.pts[i].y);
+        walked += sl;
+        if (i === crack.pts.length - 1) { tipX = crack.pts[i].x; tipY = crack.pts[i].y; }
+      }
+      ctx.stroke();
+
+      // Bright core line (white center)
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = isBright
+        ? `rgba(255,248,200,${0.5 * glowPulse})`
+        : `rgba(255,245,180,${0.3 * glowPulse})`;
+      ctx.lineWidth = isBright ? 0.5 : 0.3;
+      ctx.beginPath();
+      ctx.moveTo(crack.pts[0].x, crack.pts[0].y);
+      walked = 0;
+      for (let i = 1; i < crack.pts.length; i++) {
+        const sl = Math.hypot(crack.pts[i].x - crack.pts[i-1].x, crack.pts[i].y - crack.pts[i-1].y);
+        if (walked + sl >= drawLen) {
+          const t = (drawLen - walked) / sl;
+          ctx.lineTo(crack.pts[i-1].x + (crack.pts[i].x - crack.pts[i-1].x) * t,
+                     crack.pts[i-1].y + (crack.pts[i].y - crack.pts[i-1].y) * t);
+          break;
+        }
+        ctx.lineTo(crack.pts[i].x, crack.pts[i].y);
+        walked += sl;
+      }
+      ctx.stroke();
+
+      // Spark at crack tip (while spreading)
+      if (!isFullyDrawn && isBright) {
+        ctx.shadowColor = '#fff8d0';
+        ctx.shadowBlur  = 18;
+        ctx.fillStyle   = '#fff';
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // ── Draw sword (tip at tipX, tipY — sword points DOWN)
+    function drawSword(tipX, tipY, alpha) {
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(tipX, tipY);
+
+      const BL = 195; // blade length
+      const BW = 9;   // blade max width
+
+      // Blade glow aura
+      ctx.shadowColor = 'rgba(212,175,55,0.6)';
+      ctx.shadowBlur  = 22;
+      ctx.strokeStyle = 'rgba(212,175,55,0.15)';
+      ctx.lineWidth   = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(0, -BL + 15);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Blade shape
+      const bg = ctx.createLinearGradient(-BW, 0, BW, 0);
+      bg.addColorStop(0,    'rgba(60,48,12,1)');
+      bg.addColorStop(0.3,  'rgba(180,145,40,1)');
+      bg.addColorStop(0.5,  'rgba(255,245,175,1)');
+      bg.addColorStop(0.7,  'rgba(180,145,40,1)');
+      bg.addColorStop(1,    'rgba(55,44,10,1)');
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);                           // tip
+      ctx.lineTo(BW * 0.7, -BL * 0.25);
+      ctx.lineTo(BW,        -BL * 0.6);
+      ctx.lineTo(BW * 0.85, -BL);
+      ctx.lineTo(-BW * 0.85, -BL);
+      ctx.lineTo(-BW,        -BL * 0.6);
+      ctx.lineTo(-BW * 0.7, -BL * 0.25);
+      ctx.closePath();
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      // Fuller (center groove shine)
+      ctx.beginPath();
+      ctx.moveTo(0, -20);
+      ctx.lineTo(0, -BL + 12);
+      ctx.strokeStyle = 'rgba(255,252,220,0.45)';
+      ctx.lineWidth   = 1.2;
+      ctx.stroke();
+
+      // Edge bevel lines
+      [-BW * 0.45, BW * 0.45].forEach(xOff => {
+        ctx.beginPath();
+        ctx.moveTo(xOff * 0.3, -15);
+        ctx.lineTo(xOff,       -BL * 0.65);
+        ctx.lineTo(xOff * 0.6, -BL + 10);
+        ctx.strokeStyle = 'rgba(255,240,140,0.18)';
+        ctx.lineWidth   = 0.8;
+        ctx.stroke();
+      });
+
+      // Ricasso (unsharpened flat near guard)
+      ctx.fillStyle = 'rgba(90,72,18,0.5)';
+      ctx.fillRect(-BW * 0.88, -BL, BW * 1.76, 18);
+
+      // Crossguard
+      const gY = -BL - 6;
+      ctx.beginPath();
+      ctx.moveTo(-38, gY + 4);
+      ctx.lineTo(-38, gY - 5);
+      ctx.lineTo(-4, gY - 8);
+      ctx.lineTo(4, gY - 8);
+      ctx.lineTo(38, gY - 5);
+      ctx.lineTo(38, gY + 4);
+      ctx.closePath();
+      const gg = ctx.createLinearGradient(-38, gY, 38, gY);
+      gg.addColorStop(0,    '#9a7d1a');
+      gg.addColorStop(0.25, '#f0d060');
+      gg.addColorStop(0.5,  '#D4AF37');
+      gg.addColorStop(0.75, '#f0d060');
+      gg.addColorStop(1,    '#9a7d1a');
+      ctx.fillStyle = gg;
+      ctx.fill();
+
+      // Guard ends (round tips)
+      [[-38, gY], [38, gY]].forEach(([gx, gy]) => {
+        ctx.beginPath();
+        ctx.arc(gx, gy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#D4AF37';
+        ctx.fill();
+      });
+
+      // Grip
+      const gripTop = gY - 62, gripH = 56;
+      ctx.beginPath();
+      ctx.rect(-6.5, gripTop, 13, gripH);
+      const gripG = ctx.createLinearGradient(-6.5, 0, 6.5, 0);
+      gripG.addColorStop(0, '#0e0806');
+      gripG.addColorStop(0.5, '#1e140a');
+      gripG.addColorStop(1, '#0e0806');
+      ctx.fillStyle = gripG;
+      ctx.fill();
+
+      // Grip wrapping
+      for (let i = 0; i < 6; i++) {
+        const wy = gY - 8 - i * 9;
+        ctx.beginPath();
+        ctx.moveTo(-8, wy);
+        ctx.lineTo(8, wy);
+        ctx.strokeStyle = 'rgba(212,175,55,0.4)';
+        ctx.lineWidth   = 1.8;
+        ctx.stroke();
+      }
+
+      // Pommel
+      const pomY = gripTop - 12;
+      ctx.beginPath();
+      ctx.arc(0, pomY, 12, 0, Math.PI * 2);
+      const pomG = ctx.createRadialGradient(-4, pomY - 4, 1, 0, pomY, 12);
+      pomG.addColorStop(0, '#f0d060');
+      pomG.addColorStop(0.5, '#D4AF37');
+      pomG.addColorStop(1, '#7a5f10');
+      ctx.fillStyle   = pomG;
+      ctx.shadowColor = 'rgba(212,175,55,0.5)';
+      ctx.shadowBlur  = 10;
+      ctx.fill();
+      ctx.shadowBlur  = 0;
+
+      // Pommel cross-engraving
+      ctx.strokeStyle = 'rgba(255,245,160,0.4)';
+      ctx.lineWidth   = 0.8;
+      ctx.beginPath(); ctx.moveTo(-8, pomY); ctx.lineTo(8, pomY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, pomY - 8); ctx.lineTo(0, pomY + 8); ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ── Main render loop
+    function tick(now) {
+      const elapsed = now - t0;
+      ctx.clearRect(0, 0, W, H);
+
+      // Dark mirror base
+      const mirrorBg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.9);
+      mirrorBg.addColorStop(0, 'rgba(18,14,22,1)');
+      mirrorBg.addColorStop(0.4, 'rgba(10,8,14,1)');
+      mirrorBg.addColorStop(1, 'rgba(3,2,5,1)');
+      ctx.fillStyle = mirrorBg;
+      ctx.fillRect(0, 0, W, H);
+
+      if (phase === 'sword') {
+        const DUR   = 750;
+        const prog  = Math.min(1, elapsed / DUR);
+        const eased = 1 - Math.pow(1 - prog, 3);
+        swordY = -110 + (cy + 110) * eased;
+
+        // Motion blur trail
+        for (let b = 3; b >= 1; b--) {
+          drawSword(cx, swordY - b * 18, 0.06 * (4 - b));
+        }
+        drawSword(cx, swordY, Math.min(1, prog * 2));
+
+        if (prog >= 1) {
+          phase = 'impact';
+          t0    = now;
+        }
+      }
+
+      else if (phase === 'impact') {
+        const DUR   = 180;
+        const prog  = Math.min(1, elapsed / DUR);
+
+        // Shockwave ring
+        const ringR = prog * 90;
+        const ringA = (1 - prog) * 0.9;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255,248,180,${ringA})`;
+        ctx.lineWidth   = 4 * (1 - prog);
+        ctx.shadowColor = 'rgba(255,245,150,0.8)';
+        ctx.shadowBlur  = 20;
+        ctx.stroke();
+        ctx.shadowBlur  = 0;
+
+        // Inner flash
+        const flashR = prog * 45;
+        const flashG = ctx.createRadialGradient(cx, cy, 0, cx, cy, flashR);
+        flashG.addColorStop(0, `rgba(255,252,220,${0.9 * (1 - prog)})`);
+        flashG.addColorStop(1, `rgba(212,175,55,0)`);
+        ctx.fillStyle = flashG;
+        ctx.beginPath();
+        ctx.arc(cx, cy, flashR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Spark rays
+        for (let i = 0; i < 8; i++) {
+          const sa = (i / 8) * Math.PI * 2;
+          const sr = prog * 60;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(sa) * sr, cy + Math.sin(sa) * sr);
+          ctx.strokeStyle = `rgba(255,240,140,${(1 - prog) * 0.7})`;
+          ctx.lineWidth   = 1.5;
+          ctx.stroke();
+        }
+
+        // Sword embedded at impact point
+        drawSword(cx, cy, 1 - prog * 0.4);
+
+        if (prog >= 1) {
+          phase = 'spreading';
+          t0    = now;
+        }
+      }
+
+      else if (phase === 'spreading' || phase === 'glow' || phase === 'ready') {
+        const SPREAD_DUR = 1100;
+
+        // Draw shards background
+        drawMirrorBg(1);
+
+        // Draw all cracks
+        cracks.forEach(crack => {
+          const crackElapsed = elapsed - crack.delay;
+          if (crackElapsed < 0) return;
+          const progress = Math.min(1, crackElapsed / (SPREAD_DUR * (0.5 + crack.len / Math.max(W, H))));
+          drawCrackPartial(crack, progress, elapsed);
+        });
+
+        // Sword fades out
+        const swordAlpha = Math.max(0, 1 - (elapsed / 400));
+        drawSword(cx, cy, swordAlpha);
+
+        // Central impact glow (persistent)
+        const impactPulse = 0.4 + 0.15 * Math.sin(elapsed * 0.005);
+        const impG = ctx.createRadialGradient(cx, cy, 0, cx, cy, 18);
+        impG.addColorStop(0, `rgba(255,248,180,${impactPulse})`);
+        impG.addColorStop(0.5, `rgba(212,175,55,${impactPulse * 0.4})`);
+        impG.addColorStop(1, 'rgba(212,175,55,0)');
+        ctx.fillStyle = impG;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Transition to glow
+        if (phase === 'spreading' && elapsed > SPREAD_DUR + 100) {
+          phase = 'glow';
+        }
+
+        // Show prompt
+        if (phase === 'glow' && elapsed > SPREAD_DUR + 350) {
+          phase = 'ready';
+          textWrap.classList.add('visible');
+          clickable = true;
+        }
+      }
+
+      else if (phase === 'scatter') {
+        const DUR  = 550;
+        const prog = Math.min(1, elapsed / DUR);
+        const ease = prog < 0.5 ? 2 * prog * prog : -1 + (4 - 2 * prog) * prog;
+
+        // Move shards outward
+        shards.forEach(s => {
+          s.sx = s.vx * ease * W * 0.65;
+          s.sy = s.vy * ease * H * 0.65;
+          s.sr = s.vr * ease * 8;
+        });
+
+        // Draw shards at scatter positions
+        shards.forEach(s => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, 1 - ease * 1.2);
+          ctx.translate(s.sx, s.sy);
+          ctx.rotate(s.sr);
+          // draw shard face
+          ctx.beginPath();
+          ctx.moveTo(s.pts[0].x, s.pts[0].y);
+          s.pts.forEach((p, i) => { if (i > 0) ctx.lineTo(p.x, p.y); });
+          ctx.closePath();
+          const grad = ctx.createRadialGradient(s.cx, s.cy, 0, s.cx, s.cy, 130);
+          grad.addColorStop(0, s.tint + '0.25)');
+          grad.addColorStop(1, s.tint + '0.06)');
+          ctx.fillStyle = grad;
+          ctx.fill();
+          // gold edge glow
+          ctx.strokeStyle = `rgba(212,175,55,${0.6 * (1 - ease)})`;
+          ctx.lineWidth   = 1.2;
+          ctx.shadowColor = '#D4AF37';
+          ctx.shadowBlur  = 8 * (1 - ease * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Full-canvas shockwave flash at t=0
+        if (prog < 0.15) {
+          ctx.fillStyle = `rgba(212,175,55,${(0.15 - prog) * 3})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        if (prog >= 1) {
+          phase = 'done';
+          splash.classList.add('fade-out');
+          setTimeout(() => { splash.style.display = 'none'; }, 700);
+          return;
+        }
+      }
+
+      if (phase !== 'done') rafId = requestAnimationFrame(tick);
+    }
+
+    // ── Tap/click to scatter
+    function onActivate(e) {
+      if (!clickable) return;
+      e.preventDefault();
+      clickable = false;
+      textWrap.style.opacity = '0';
+      phase = 'scatter';
+      t0    = performance.now();
+    }
+
+    // ── Resize
+    function resize() {
+      W = canvas.width  = canvas.offsetWidth  || window.innerWidth;
+      H = canvas.height = canvas.offsetHeight || window.innerHeight;
+      cx = W / 2;
+      cy = H * 0.40;
+      buildGeometry();
+    }
+
+    // ── Init
+    window.addEventListener('resize', () => { resize(); });
+    resize();
+
+    splash.addEventListener('click',     onActivate);
+    splash.addEventListener('touchend',  onActivate, { passive: false });
+
+    t0 = performance.now();
+    rafId = requestAnimationFrame(tick);
+  })();
+
+
+  // ═══════════════════════════════════════════════
+  //  EMBER PARTICLES
+  // ═══════════════════════════════════════════════
+  (function() {
+    const c = document.getElementById('ember-canvas');
+    const ctx = c.getContext('2d');
+    let W, H;
+    const P = [];
+    function resize() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+    class Ember {
+      constructor() { this.reset(true); }
+      reset(init) {
+        this.x = Math.random() * W; this.y = init ? Math.random() * H : H + 10;
+        this.r = Math.random() * 1.8 + 0.4;
+        this.vx = (Math.random() - 0.5) * 0.5;
+        this.vy = -(Math.random() * 0.7 + 0.25);
+        this.life = 1; this.decay = Math.random() * 0.004 + 0.002;
+        this.gold = Math.random() > 0.4;
+      }
+      update() {
+        this.x += this.vx; this.y += this.vy; this.vx += (Math.random() - 0.5) * 0.05;
+        this.life -= this.decay;
+        if (this.life <= 0 || this.y < -10) this.reset(false);
+      }
+      draw() {
+        const a = this.life * 0.75;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fillStyle = this.gold ? `rgba(212,175,55,${a})` : `rgba(200,80,30,${a})`;
+        ctx.fill();
+      }
+    }
+    for (let i = 0; i < 55; i++) P.push(new Ember());
+    function loop() { ctx.clearRect(0, 0, W, H); P.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(loop); }
+    loop();
+  })();
+
+
+  // ═══════════════════════════════════════════════
+  //  DATA
+  // ═══════════════════════════════════════════════
+  const WORKOUT = [
+    { name: "Polichinelos",  time: 40, type: "work" },
+    { name: "Descanso",      time: 20, type: "rest" },
+    { name: "Agachamentos",  time: 40, type: "work" },
+    { name: "Descanso",      time: 20, type: "rest" },
+    { name: "Flexões",       time: 40, type: "work" },
+    { name: "Descanso",      time: 20, type: "rest" },
+    { name: "Burpees",       time: 40, type: "work" }
+  ];
+  const TUTORIALS = [
+    { name: "Polichinelos", steps: ["Fique em pé, pés juntos, braços ao lado do corpo","Salte abrindo as pernas e levantando os braços acima da cabeça","Retorne à posição inicial de forma controlada","Mantenha ritmo constante — respire de forma sincronizada"] },
+    { name: "Agachamento",  steps: ["Pés na largura dos ombros, levemente abertos para fora","Desça como se fosse sentar, mantendo costas retas e core ativado","Joelhos seguem a direção dos pés — não deixe entrar para dentro","Desça até 90° ou abaixo, suba expirando com força"] },
+    { name: "Flexão",       steps: ["Mãos na linha do peito, pouco mais que largura dos ombros","Corpo completamente reto do calcanhar ao pescoço","Desce controlado até o peito quase tocar o chão","Sobe expirando — cotovelos não abrem mais que 45°"] },
+    { name: "Burpee",       steps: ["Em pé → agacha e apoia as mãos no chão","Joga as pernas para trás para posição de prancha","Executa uma flexão completa","Puxa as pernas de volta → explode para cima com salto e braços"] }
+  ];
+  const QUOTES = ['"Fraqueza é uma escolha. Força também."','"O homem que não desiste nunca perde."','"Disciplina é a ponte entre metas e conquistas."','"Enquanto outros dormem, você constrói."'];
+  const FINISH_QUOTES = ['"A dor de hoje é a força de amanhã."','"Você provou que tem mais do que imaginava."','"O guerreiro não nasce pronto — ele é forjado."'];
+
+  // ═══════════════════════════════════════════════
+  //  STATE
+  // ═══════════════════════════════════════════════
+  const S = {
+    step: 0, timeLeft: 0, totalSecs: 0, intervalId: null, paused: false,
+    streak:   parseInt(localStorage.getItem('iron-streak') || '1'),
+    weekDone: parseInt(localStorage.getItem('iron-week')   || '1')
+  };
+  const CIRC = 2 * Math.PI * 100;
+
+  // ═══════════════════════════════════════════════
+  //  AUDIO
+  // ═══════════════════════════════════════════════
+  const AC = new (window.AudioContext || window.webkitAudioContext)();
+  function beep(freq, dur = 0.08, vol = 0.15, type = 'square') {
+    try {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type; o.frequency.value = freq; o.connect(g); g.connect(AC.destination);
+      g.gain.setValueAtTime(vol, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+      o.start(); o.stop(AC.currentTime + dur);
+    } catch(_) {}
+  }
+  const bTick  = () => beep(700, 0.055, 0.08);
+  const bStart = () => { beep(523, 0.12, 0.15, 'sine'); setTimeout(() => beep(784, 0.12, 0.15, 'sine'), 130); setTimeout(() => beep(1047, 0.22, 0.2, 'sine'), 270); };
+  const bDone  = () => [440,554,659,880].forEach((f,i) => setTimeout(() => beep(f, 0.2, 0.18, 'sine'), i * 120));
+
+  // ═══════════════════════════════════════════════
+  //  DOM
+  // ═══════════════════════════════════════════════
+  const $ = id => document.getElementById(id);
+  const dom = {
+    exDisplay: $('ex-display'), phasePill: $('phase-pill'), tNum: $('t-num'),
+    ringBar: $('ring-bar'), stepBar: $('step-bar'), weekRow: $('week-row'),
+    streakCnt: $('streak-count'), finTime: $('finish-time'), finStreak: $('finish-streak'),
+    finQuote: $('finish-quote'), cdOverlay: $('cd-overlay'), cdContent: $('cd-content'),
+    cdLbl: $('cd-lbl'), btnPause: $('btn-pause'), dailyQ: $('daily-quote')
+  };
+  dom.ringBar.style.strokeDasharray = CIRC;
+  dom.dailyQ.textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+
+  // ═══════════════════════════════════════════════
+  //  NAVIGATION
+  // ═══════════════════════════════════════════════
+  function show(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+  }
+
+  // ═══════════════════════════════════════════════
+  //  RENDERS
+  // ═══════════════════════════════════════════════
+  const DAYS = ['S','T','Q','Q','S','S','D'];
+  function renderWeek() {
+    dom.weekRow.innerHTML = ''; dom.streakCnt.textContent = S.streak;
+    for (let i = 0; i < 7; i++) {
+      const d = document.createElement('div'); d.className = 'w-day';
+      const bar = document.createElement('div'); bar.className = 'w-bar';
+      if (i < S.weekDone - 1)          bar.classList.add('done');
+      else if (i === S.weekDone - 1)   bar.classList.add('today');
+      const lbl = document.createElement('div'); lbl.className = 'w-lbl'; lbl.textContent = DAYS[i];
+      d.appendChild(bar); d.appendChild(lbl); dom.weekRow.appendChild(d);
+    }
+  }
+  function renderStepBar(idx) {
+    dom.stepBar.innerHTML = '';
+    WORKOUT.forEach((s, i) => {
+      const seg = document.createElement('div'); seg.className = 'sb-seg';
+      if (i < idx) seg.classList.add('done');
+      else if (i === idx) seg.classList.add(s.type === 'rest' ? 'rest' : 'active');
+      dom.stepBar.appendChild(seg);
+    });
+  }
+  function setRing(left, total) { dom.ringBar.style.strokeDashoffset = CIRC * (1 - (total ? left / total : 0)); }
+  function setRestMode(on) {
+    if (on) {
+      dom.ringBar.style.stroke = '#C8102E'; dom.ringBar.style.filter = 'drop-shadow(0 0 8px #C8102E)';
+      dom.tNum.style.color = 'var(--crimson-l)'; dom.tNum.style.textShadow = '0 0 30px rgba(200,16,46,0.45)';
+      dom.phasePill.className = 'phase-pill rest';
+    } else {
+      dom.ringBar.style.stroke = 'var(--gold)'; dom.ringBar.style.filter = 'drop-shadow(0 0 8px var(--gold))';
+      dom.tNum.style.color = 'var(--gold)'; dom.tNum.style.textShadow = '0 0 30px rgba(212,175,55,0.4)';
+      dom.phasePill.className = 'phase-pill work';
+    }
+  }
+
+  // ═══════════════════════════════════════════════
+  //  COUNTDOWN
+  // ═══════════════════════════════════════════════
+  function countdown(label) {
+    return new Promise(res => {
+      dom.cdLbl.textContent = label.toUpperCase(); dom.cdOverlay.classList.add('show');
+      let n = 3;
+      const tick = () => {
+        if (n > 0) { dom.cdContent.innerHTML = `<div id="cd-num">${n}</div>`; bTick(); n--; setTimeout(tick, 850); }
+        else { dom.cdContent.innerHTML = `<div id="cd-go">VAI!</div>`; bStart(); setTimeout(() => { dom.cdOverlay.classList.remove('show'); res(); }, 700); }
+      };
+      tick();
+    });
+  }
+
+  // ═══════════════════════════════════════════════
+  //  WORKOUT ENGINE
+  // ═══════════════════════════════════════════════
+  async function startWorkout() {
+    if (AC.state === 'suspended') AC.resume();
+    S.step = 0; S.totalSecs = 0; S.paused = false;
+    show('workout'); resetPauseBtn(); renderStepBar(0);
+    await countdown('prepare-se');
+    runStep();
+  }
+  function runStep() {
+    clearInterval(S.intervalId);
+    if (S.step >= WORKOUT.length) { finishWorkout(); return; }
+    const step = WORKOUT[S.step];
+    S.timeLeft = step.time; S.paused = false; resetPauseBtn();
+    dom.exDisplay.style.opacity = 0;
+    setTimeout(() => { dom.exDisplay.textContent = step.name; dom.exDisplay.style.transition = 'opacity 0.22s'; dom.exDisplay.style.opacity = 1; }, 110);
+    dom.phasePill.textContent = step.type === 'work' ? '▶ FOCO TOTAL' : '◈ DESCANSO';
+    dom.tNum.textContent = S.timeLeft; dom.tNum.classList.remove('urgent');
+    setRestMode(step.type === 'rest'); renderStepBar(S.step); setRing(S.timeLeft, step.time);
+    const total = step.time;
+    S.intervalId = setInterval(() => {
+      if (S.paused) return;
+      S.timeLeft--; S.totalSecs++;
+      dom.tNum.textContent = S.timeLeft; setRing(S.timeLeft, total);
+      if (step.type === 'work' && S.timeLeft <= 5 && S.timeLeft > 0) { dom.tNum.classList.add('urgent'); bTick(); }
+      if (S.timeLeft <= 0) { clearInterval(S.intervalId); S.step++; setTimeout(runStep, 320); }
+    }, 1000);
+  }
+  function finishWorkout() {
+    clearInterval(S.intervalId); setRestMode(false); bDone();
+    S.streak++; S.weekDone = Math.min(S.weekDone + 1, 7);
+    localStorage.setItem('iron-streak', S.streak); localStorage.setItem('iron-week', S.weekDone); renderWeek();
+    const m = Math.floor(S.totalSecs / 60), s = S.totalSecs % 60;
+    dom.finTime.textContent = `${m}:${String(s).padStart(2,'0')}`;
+    dom.finStreak.textContent = S.streak;
+    dom.finQuote.textContent  = FINISH_QUOTES[Math.floor(Math.random() * FINISH_QUOTES.length)];
+    if (navigator.vibrate) navigator.vibrate([120,80,120,80,250]);
+    show('finish');
+  }
+
+  // ═══════════════════════════════════════════════
+  //  CONTROLS
+  // ═══════════════════════════════════════════════
+  function resetPauseBtn() { dom.btnPause.textContent = 'II PAUSAR'; dom.btnPause.style.cssText = ''; }
+  $('btn-start').addEventListener('click', startWorkout);
+  dom.btnPause.addEventListener('click', () => {
+    S.paused = !S.paused;
+    if (S.paused) { dom.btnPause.textContent = '▶ RETOMAR'; dom.btnPause.style.background = 'linear-gradient(135deg,#f0d060,#D4AF37,#9a7d1a)'; dom.btnPause.style.color = '#080808'; }
+    else resetPauseBtn();
+  });
+  $('btn-skip').addEventListener('click', () => { clearInterval(S.intervalId); S.step++; setTimeout(runStep, 80); });
+  $('btn-end').addEventListener('click', () => { if (confirm('Encerrar o treino de hoje?')) { clearInterval(S.intervalId); setRestMode(false); show('home'); } });
+  $('btn-finish-home').addEventListener('click', () => show('home'));
+
+  // ═══════════════════════════════════════════════
+  //  TUTORIALS
+  // ═══════════════════════════════════════════════
+  function renderTutorials() {
+    const list = $('tut-list'); list.innerHTML = '';
+    TUTORIALS.forEach(ex => {
+      const card = document.createElement('div'); card.className = 'tut-card';
+      card.innerHTML = `<div class="tut-trigger"><div class="tut-trigger-name">${ex.name.toUpperCase()}</div><div class="tut-arr">▼</div></div><div class="tut-content">${ex.steps.map((s,i) => `<div class="tut-step"><div class="step-num">${i+1}</div><div class="step-desc">${s}</div></div>`).join('')}</div>`;
+      card.querySelector('.tut-trigger').addEventListener('click', () => card.classList.toggle('open'));
+      list.appendChild(card);
+    });
+  }
+  $('btn-nav-tutorial').addEventListener('click', () => { renderTutorials(); show('tutorial'); });
+  $('btn-back-home').addEventListener('click', () => show('home'));
+
+  // ═══════════════════════════════════════════════
+  //  INIT
+  // ═══════════════════════════════════════════════
+  renderWeek();
+  </script>
+</body>
+</html>
